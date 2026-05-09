@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Админ-панель бота · v2</title>
+  <!-- Bootstrap 5 + иконки + Chart.js -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --sidebar-bg: #4e73df;
+      --sidebar-hover: #2e59d9;
+      --transition-speed: 0.2s;
+    }
+    body {
+      background: #f8f9fc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    /* Боковая панель */
+    .sidebar {
+      background: linear-gradient(180deg, var(--sidebar-bg) 0%, #224abe 100%);
+      min-height: 100vh;
+      width: 250px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 100;
+      padding-top: 1rem;
+      transition: transform 0.3s ease;
+      overflow-y: auto;
+    }
+    .sidebar .nav-link {
+      color: rgba(255,255,255,0.8);
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      align-items: center;
+      font-size: 0.9rem;
+      border-radius: 0.25rem;
+      margin: 0 0.5rem;
+      transition: all var(--transition-speed);
+      white-space: nowrap;
+    }
+    .sidebar .nav-link.active,
+    .sidebar .nav-link:hover {
+      color: #fff;
+      background: var(--sidebar-hover);
+      font-weight: 500;
+    }
+    .sidebar .nav-link i {
+      margin-right: 0.65rem;
+      font-size: 1.2rem;
+      min-width: 20px;
+      text-align: center;
+    }
+    .content {
+      margin-left: 250px;
+      padding: 1.5rem 2rem;
+      min-height: 100vh;
+      transition: margin-left 0.3s ease;
+    }
+    .topbar {
+      background: white;
+      box-shadow: 0 0.15rem 1.75rem rgba(58,59,69,0.1);
+      border-radius: 0.5rem;
+      padding: 0.6rem 1.2rem;
+    }
+    .card {
+      border: none;
+      border-radius: 0.5rem;
+      box-shadow: 0 0.15rem 1.75rem rgba(58,59,69,0.08);
+      margin-bottom: 1.5rem;
+      transition: box-shadow 0.2s;
+    }
+    .card:hover {
+      box-shadow: 0 0.5rem 2rem rgba(58,59,69,0.12);
+    }
+    .card-header {
+      background: #f8f9fc;
+      border-bottom: 1px solid #e3e6f0;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 0.75rem 1.25rem;
+    }
+    .table th {
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #5a5c69;
+    }
+    .hidden { display: none !important; }
+    .pointer { cursor: pointer; }
+    .fade-in { animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Цветные левые подсказки для карточек */
+    .border-left-primary { border-left: 5px solid #4e73df !important; }
+    .border-left-success { border-left: 5px solid #1cc88a !important; }
+    .border-left-warning { border-left: 5px solid #f6c23e !important; }
+    .border-left-info { border-left: 5px solid #36b9cc !important; }
+
+    /* Мобильная адаптация */
+    @media (max-width: 768px) {
+      .sidebar {
+        transform: translateX(-100%);
+        width: 250px;
+      }
+      .sidebar.show {
+        transform: translateX(0);
+      }
+      .content {
+        margin-left: 0;
+      }
+      .mobile-toggle {
+        display: inline-block !important;
+      }
+    }
+    .mobile-toggle { display: none; }
+    /* Кастомный скролл */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+    .table-responsive { max-height: 60vh; overflow-y: auto; }
+  </style>
+</head>
+<body>
+
+<!-- Экран входа -->
+<div id="login-section" class="container">
+  <div class="login-container card p-4" style="max-width: 400px; margin: 100px auto;">
+    <div class="text-center mb-4">
+      <i class="bi bi-shield-lock-fill text-primary" style="font-size: 3rem;"></i>
+      <h3 class="mt-2">Вход в панель</h3>
+    </div>
+    <div class="mb-3">
+      <input type="password" id="password-input" class="form-control" placeholder="Пароль" autocomplete="off" onkeyup="if(event.key==='Enter') login()">
+    </div>
+    <button class="btn btn-primary w-100 fw-bold" onclick="login()">Войти</button>
+    <div id="login-error" class="text-danger mt-2 text-center small hidden">Неверный пароль</div>
+  </div>
+</div>
+
+<!-- Основной интерфейс -->
+<div id="app-section" class="hidden">
+  <!-- Боковая панель -->
+  <div class="sidebar" id="sidebar">
+    <a class="text-white text-decoration-none fs-5 fw-bold text-center py-3 d-block" href="#">⚙️ Админ-панель</a>
+    <hr class="text-white-50 mx-3 my-0">
+    <ul class="nav flex-column mt-3" role="tablist">
+      <li class="nav-item"><a class="nav-link active" data-page="dashboard" onclick="showPage('dashboard')"><i class="bi bi-speedometer2"></i> Дашборд</a></li>
+      <li class="nav-item"><a class="nav-link" data-page="complaints" onclick="showPage('complaints')"><i class="bi bi-journal-text"></i> Жалобы</a></li>
+      <li class="nav-item"><a class="nav-link" data-page="staff" onclick="showPage('staff')"><i class="bi bi-people"></i> Сотрудники</a></li>
+      <li class="nav-item"><a class="nav-link" data-page="blacklist" onclick="showPage('blacklist')"><i class="bi bi-slash-circle"></i> Чёрный список</a></li>
+      <li class="nav-item"><a class="nav-link" data-page="modlog" onclick="showPage('modlog')"><i class="bi bi-shield-lock"></i> Журнал модерации</a></li>
+      <li class="nav-item"><a class="nav-link" data-page="settings" onclick="showPage('settings')"><i class="bi bi-gear"></i> Настройки</a></li>
+    </ul>
+    <div class="mt-auto px-3 pb-3">
+      <button class="btn btn-outline-light w-100" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Выйти</button>
+    </div>
+  </div>
+
+  <!-- Контент -->
+  <div class="content" id="main-content">
+    <!-- Верхняя панель -->
+    <div class="topbar d-flex justify-content-between align-items-center mb-4">
+      <div class="d-flex align-items-center">
+        <button class="btn btn-light mobile-toggle me-2" onclick="document.getElementById('sidebar').classList.toggle('show')">
+          <i class="bi bi-list"></i>
+        </button>
+        <span class="fw-bold fs-5">Панель управления ботом</span>
+      </div>
+      <span id="current-time" class="text-muted small"></span>
+    </div>
+
+    <!-- Область для flash-сообщений -->
+    <div id="flash-area"></div>
+
+    <!-- =============== ДАШБОРД =============== -->
+    <div id="page-dashboard" class="page-content fade-in">
+      <h4 class="mb-4">Дашборд</h4>
+      <div class="row g-3 mb-4" id="dashboard-cards">
+        <!-- Заполняется динамически -->
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <div class="card">
+            <div class="card-header">Статусы жалоб</div>
+            <div class="card-body"><canvas id="chart-status" style="max-height: 250px;"></canvas></div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card">
+            <div class="card-header">Последние жалобы</div>
+            <div class="card-body table-responsive" id="recent-complaints">
+              <!-- Таблица последних жалоб -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============== ЖАЛОБЫ =============== -->
+    <div id="page-complaints" class="page-content hidden fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0">Жалобы</h4>
+        <div>
+          <button class="btn btn-outline-secondary btn-sm me-2" onclick="exportTableToCSV('complaints-table', 'complaints.csv')"><i class="bi bi-download"></i> CSV</button>
+          <button class="btn btn-primary btn-sm" onclick="openComplaintModal()"><i class="bi bi-plus-lg"></i> Новая</button>
+        </div>
+      </div>
+      <!-- Фильтры -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small">Статус</label>
+              <select id="filter-complaint-status" class="form-select" onchange="renderComplaints()">
+                <option value="">Все статусы</option>
+                <option value="Новая">Новая</option>
+                <option value="В работе">В работе</option>
+                <option value="Отработана">Отработана</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Организация</label>
+              <select id="filter-complaint-org" class="form-select" onchange="renderComplaints()">
+                <option value="">Все организации</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Поиск</label>
+              <input type="text" id="filter-complaint-search" class="form-control" placeholder="ID или текст..." oninput="renderComplaints()">
+            </div>
+            <div class="col-md-2">
+              <button class="btn btn-secondary w-100" onclick="resetComplaintFilters()">Сброс</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Таблица -->
+      <div class="card">
+        <div class="card-body table-responsive">
+          <table class="table table-hover align-middle" id="complaints-table">
+            <thead class="table-light">
+              <tr>
+                <th style="cursor:pointer" onclick="sortTable('complaints-table', 0)">ID ↕</th>
+                <th style="cursor:pointer" onclick="sortTable('complaints-table', 1)">Пользователь ↕</th>
+                <th>Организация</th>
+                <th style="cursor:pointer" onclick="sortTable('complaints-table', 3)">Статус ↕</th>
+                <th style="cursor:pointer" onclick="sortTable('complaints-table', 4)">Дата ↕</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="complaints-tbody">
+              <!-- Динамический рендер -->
+            </tbody>
+          </table>
+          <nav>
+            <ul class="pagination pagination-sm justify-content-center" id="complaints-pagination"></ul>
+          </nav>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============== СОТРУДНИКИ =============== -->
+    <div id="page-staff" class="page-content hidden fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0">Сотрудники</h4>
+        <button class="btn btn-primary btn-sm" onclick="openStaffModal()"><i class="bi bi-plus-lg"></i> Добавить</button>
+      </div>
+      <div class="card">
+        <div class="card-body table-responsive">
+          <table class="table table-hover align-middle" id="staff-table">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th><th>Имя (VK)</th><th>Отработано</th><th>В работе</th><th>Средняя оценка</th><th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="staff-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============== ЧЁРНЫЙ СПИСОК =============== -->
+    <div id="page-blacklist" class="page-content hidden fade-in">
+      <h4 class="mb-4">Чёрный список</h4>
+      <div class="card mb-3">
+        <div class="card-body">
+          <form id="blacklist-form" onsubmit="addBlacklistUser(event)">
+            <div class="row g-2">
+              <div class="col-md-4">
+                <input type="text" class="form-control" id="blacklist-id" placeholder="ID пользователя" required>
+              </div>
+              <div class="col-auto">
+                <button type="submit" class="btn btn-danger"><i class="bi bi-person-x"></i> Заблокировать</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body table-responsive">
+          <table class="table table-hover" id="blacklist-table">
+            <thead class="table-light"><tr><th>ID</th><th>Ссылка</th><th>Добавлен</th><th></th></tr></thead>
+            <tbody id="blacklist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============== ЖУРНАЛ МОДЕРАЦИИ =============== -->
+    <div id="page-modlog" class="page-content hidden fade-in">
+      <h4 class="mb-4">Журнал модерации</h4>
+      <div class="card">
+        <div class="card-body table-responsive">
+          <table class="table table-hover" id="modlog-table">
+            <thead class="table-light"><tr><th>Время</th><th>Действие</th><th>Инициатор</th><th>Цель</th><th>Откат</th></tr></thead>
+            <tbody id="modlog-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============== НАСТРОЙКИ =============== -->
+    <div id="page-settings" class="page-content hidden fade-in">
+      <h4 class="mb-4">Настройки бота</h4>
+      <div class="card">
+        <div class="card-body">
+          <h5 class="mb-3">Активные организации</h5>
+          <div id="org-settings">
+            <!-- чекбоксы генерируются динамически -->
+          </div>
+          <hr>
+          <h5 class="mb-3">Защита</h5>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="antislav" checked> Антислив
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="auto-moderation"> Автомодерация (экспериментально)
+          </div>
+          <hr>
+          <h5 class="mb-3">Время напоминаний</h5>
+          <div class="row g-2 mb-3" id="reminders-container">
+            <!-- динамический список -->
+          </div>
+          <button class="btn btn-outline-secondary btn-sm" onclick="addReminderField()"><i class="bi bi-plus"></i> Добавить время</button>
+          <hr>
+          <button class="btn btn-primary" onclick="saveSettings()"><i class="bi bi-save"></i> Сохранить настройки</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модальные окна -->
+<!-- Модальное окно жалобы -->
+<div class="modal fade" id="complaintModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="complaintModalTitle">Новая жалоба</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="complaint-form">
+          <input type="hidden" id="complaint-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Пользователь (ID)</label>
+              <input type="text" class="form-control" id="complaint-user" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Организация</label>
+              <select class="form-select" id="complaint-org" required></select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Текст жалобы</label>
+              <textarea class="form-control" id="complaint-text" rows="3"></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Статус</label>
+              <select class="form-select" id="complaint-status">
+                <option>Новая</option><option>В работе</option><option>Отработана</option>
+              </select>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-primary" onclick="saveComplaint()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно сотрудника -->
+<div class="modal fade" id="staffModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="staffModalTitle">Добавить сотрудника</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="staff-form">
+          <input type="hidden" id="staff-id">
+          <div class="mb-3">
+            <label class="form-label">ID ВКонтакте</label>
+            <input type="text" class="form-control" id="staff-vkid" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Имя</label>
+            <input type="text" class="form-control" id="staff-name" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Отработано жалоб</label>
+            <input type="number" class="form-control" id="staff-done" value="0">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">В работе</label>
+            <input type="number" class="form-control" id="staff-active" value="0">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Средняя оценка</label>
+            <input type="number" step="0.1" class="form-control" id="staff-rating" value="0">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-primary" onclick="saveStaff()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Подтверждение действия -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Подтверждение</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="confirm-message">Вы уверены?</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-danger" id="confirm-yes" onclick="executeConfirmedAction()">Да</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // ========== GLOBAL STATE & INIT ==========
+  const STORAGE_KEY = 'admin_panel_data_v2';
+  const SESSION_KEY = 'admin_session';
+  const ADMIN_PASSWORD = 'admin123';
+
+  let appData = {
+    complaints: [],
+    staff: [],
+    blacklist: [],
+    modlog: [],
+    settings: {
+      organizations: { 'ФСИН': true, 'ГАИ': true, 'ВЧ': false },
+      reminders: ['14:00', '14:30'],
+      antislav: true,
+      autoModeration: false
+    },
+    nextComplaintId: 1,
+    nextStaffId: 1
+  };
+
+  let confirmedCallback = null; // для хранения отложенного действия
+
+  // Инициализация
+  function initData() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      appData = JSON.parse(saved);
+    } else {
+      // Начальные демо-данные
+      appData.complaints = [
+        { id: '127', userId: 'id54267891', organization: 'ФСИН', status: 'Новая', date: '09.05.2026 14:20', text: 'Сотрудник хамит' },
+        { id: '126', userId: 'id11122233', organization: 'ГАИ', status: 'В работе', date: '09.05.2026 13:05', text: 'Незаконное задержание' },
+        { id: '125', userId: 'id99887766', organization: 'ФСИН', status: 'Отработана', date: '08.05.2026 18:12', text: 'Жалоба на условия' }
+      ];
+      appData.staff = [
+        { id: '548205491', name: 'Иван Иванов', done: 45, active: 2, rating: 4.8 }
+      ];
+      appData.blacklist = ['12345678'];
+      appData.modlog = [
+        { time: '09.05.2026 15:02', action: 'ban', initiator: 'id111', target: 'id222', reversible: true }
+      ];
+      appData.nextComplaintId = 128;
+      appData.nextStaffId = 2;
+      saveData();
+    }
+    // Применяем настройки к UI
+    applySettingsToUI();
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  }
+
+  // ========== AUTH ==========
+  function login() {
+    const pwd = document.getElementById('password-input').value;
+    if (pwd === ADMIN_PASSWORD) {
+      sessionStorage.setItem(SESSION_KEY, 'true');
+      document.getElementById('login-section').classList.add('hidden');
+      document.getElementById('app-section').classList.remove('hidden');
+      showPage('dashboard');
+      updateTime();
+      setInterval(updateTime, 10000);
+      // Инициализация данных если еще нет
+      if (!localStorage.getItem(STORAGE_KEY)) initData();
+      renderAll();
+    } else {
+      document.getElementById('login-error').classList.remove('hidden');
+    }
+  }
+
+  function logout() {
+    sessionStorage.removeItem(SESSION_KEY);
+    document.getElementById('app-section').classList.add('hidden');
+    document.getElementById('login-section').classList.remove('hidden');
+    document.getElementById('password-input').value = '';
+  }
+
+  function checkAuth() {
+    if (sessionStorage.getItem(SESSION_KEY) === 'true') {
+      document.getElementById('login-section').classList.add('hidden');
+      document.getElementById('app-section').classList.remove('hidden');
+      initData();
+      showPage('dashboard');
+      updateTime();
+      setInterval(updateTime, 10000);
+    }
+  }
+
+  // ========== NAVIGATION ==========
+  function showPage(page) {
+    document.querySelectorAll('.page-content').forEach(el => el.classList.add('hidden'));
+    const target = document.getElementById(`page-${page}`);
+    if (target) target.classList.remove('hidden');
+    document.querySelectorAll('.sidebar .nav-link').forEach(link => link.classList.remove('active'));
+    const activeLink = document.querySelector(`[data-page="${page}"]`);
+    if (activeLink) activeLink.classList.add('active');
+    // Рендер страницы при переходе
+    if (page === 'dashboard') renderDashboard();
+    else if (page === 'complaints') renderComplaints();
+    else if (page === 'staff') renderStaff();
+    else if (page === 'blacklist') renderBlacklist();
+    else if (page === 'modlog') renderModlog();
+    else if (page === 'settings') renderSettings();
+    // Закрываем мобильное меню
+    document.getElementById('sidebar').classList.remove('show');
+  }
+
+  function updateTime() {
+    document.getElementById('current-time').textContent = new Date().toLocaleString('ru-RU');
+  }
+
+  // ========== FLASH MESSAGES ==========
+  function flashMessage(message, type = 'success') {
+    const area = document.getElementById('flash-area');
+    const colors = { success: 'success', error: 'danger', warning: 'warning', info: 'info' };
+    const alertHtml = `<div class="alert alert-${colors[type] || 'info'} alert-dismissible fade show py-2" role="alert">
+      ${message}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>`;
+    area.innerHTML = alertHtml;
+    setTimeout(() => { area.innerHTML = ''; }, 4000);
+  }
+
+  // ========== CONFIRMATION MODAL ==========
+  function confirmAction(message, callback) {
+    document.getElementById('confirm-message').textContent = message;
+    confirmedCallback = callback;
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+  }
+  function executeConfirmedAction() {
+    if (confirmedCallback) {
+      confirmedCallback();
+      confirmedCallback = null;
+    }
+    bootstrap.Modal.getInstance(document.getElementById('confirmModal')).hide();
+  }
+
+  // ========== DASHBOARD ==========
+  function renderDashboard() {
+    const complaints = appData.complaints;
+    const total = complaints.length;
+    const newCount = complaints.filter(c => c.status === 'Новая').length;
+    const inProgress = complaints.filter(c => c.status === 'В работе').length;
+    const modActions = appData.modlog.length;
+
+    document.getElementById('dashboard-cards').innerHTML = `
+      <div class="col-md-3"><div class="card border-left-primary p-3"><div class="text-primary small">Всего жалоб</div><div class="fs-2 fw-bold">${total}</div></div></div>
+      <div class="col-md-3"><div class="card border-left-success p-3"><div class="text-success small">Новых</div><div class="fs-2 fw-bold">${newCount}</div></div></div>
+      <div class="col-md-3"><div class="card border-left-warning p-3"><div class="text-warning small">В работе</div><div class="fs-2 fw-bold">${inProgress}</div></div></div>
+      <div class="col-md-3"><div class="card border-left-info p-3"><div class="text-info small">Действий модерации</div><div class="fs-2 fw-bold">${modActions}</div></div></div>
+    `;
+
+    // График статусов
+    const ctx = document.getElementById('chart-status')?.getContext('2d');
+    if (ctx) {
+      // Уничтожаем предыдущий график если есть
+      if (window.statusChart) window.statusChart.destroy();
+      const closedCount = complaints.filter(c => c.status === 'Отработана').length;
+      window.statusChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Новые', 'В работе', 'Отработаны'],
+          datasets: [{
+            data: [newCount, inProgress, closedCount],
+            backgroundColor: ['#1cc88a', '#f6c23e', '#4e73df'],
+            borderWidth: 1
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    // Таблица последних жалоб (последние 5)
+    const recent = [...complaints].slice(-5).reverse();
+    let tableHtml = `<table class="table table-sm"><thead><tr><th>ID</th><th>Пользователь</th><th>Организация</th><th>Статус</th><th>Дата</th></tr></thead><tbody>`;
+    recent.forEach(c => {
+      tableHtml += `<tr><td>#${c.id}</td><td>${c.userId}</td><td>${c.organization}</td><td>${c.status}</td><td>${c.date}</td></tr>`;
+    });
+    tableHtml += `</tbody></table>`;
+    document.getElementById('recent-complaints').innerHTML = tableHtml;
+  }
+
+  // ========== COMPLAINTS ==========
+  function renderComplaints() {
+    const statusFilter = document.getElementById('filter-complaint-status')?.value || '';
+    const orgFilter = document.getElementById('filter-complaint-org')?.value || '';
+    const searchText = document.getElementById('filter-complaint-search')?.value.toLowerCase() || '';
+
+    let filtered = appData.complaints.filter(c => {
+      if (statusFilter && c.status !== statusFilter) return false;
+      if (orgFilter && c.organization !== orgFilter) return false;
+      if (searchText && !(c.id.includes(searchText) || c.userId.toLowerCase().includes(searchText) || c.text.toLowerCase().includes(searchText))) return false;
+      return true;
+    });
+
+    const tbody = document.getElementById('complaints-tbody');
+    tbody.innerHTML = filtered.map(c => `
+      <tr>
+        <td>#${c.id}</td>
+        <td>${c.userId}</td>
+        <td>${c.organization}</td>
+        <td><span class="badge bg-${c.status === 'Новая' ? 'success' : c.status === 'В работе' ? 'warning text-dark' : 'primary'}">${c.status}</span></td>
+        <td>${c.date}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-secondary" title="Редактировать" onclick="editComplaint('${c.id}')"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-info" title="Взять в работу" onclick="changeComplaintStatus('${c.id}', 'В работе')"><i class="bi bi-hand-index"></i></button>
+          <button class="btn btn-sm btn-outline-success" title="Закрыть" onclick="changeComplaintStatus('${c.id}', 'Отработана')"><i class="bi bi-check-lg"></i></button>
+          <button class="btn btn-sm btn-outline-danger" title="Удалить" onclick="deleteComplaint('${c.id}')"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join('');
+
+    // Обновляем список организаций в фильтре
+    const orgSet = new Set(appData.complaints.map(c => c.organization));
+    const orgSelect = document.getElementById('filter-complaint-org');
+    if (orgSelect) {
+      orgSelect.innerHTML = '<option value="">Все организации</option>' + [...orgSet].map(o => `<option value="${o}">${o}</option>`).join('');
+      if (orgFilter) orgSelect.value = orgFilter;
+    }
+  }
+
+  function resetComplaintFilters() {
+    document.getElementById('filter-complaint-status').value = '';
+    document.getElementById('filter-complaint-org').value = '';
+    document.getElementById('filter-complaint-search').value = '';
+    renderComplaints();
+  }
+
+  function openComplaintModal(complaintId = null) {
+    document.getElementById('complaint-id').value = complaintId || '';
+    document.getElementById('complaintModalTitle').textContent = complaintId ? 'Редактировать жалобу' : 'Новая жалоба';
+    // Заполняем организации из настроек
+    const orgSelect = document.getElementById('complaint-org');
+    orgSelect.innerHTML = Object.entries(appData.settings.organizations).filter(([_, active]) => active).map(([org]) => `<option>${org}</option>`).join('');
+    if (complaintId) {
+      const complaint = appData.complaints.find(c => c.id === complaintId);
+      if (complaint) {
+        document.getElementById('complaint-user').value = complaint.userId;
+        document.getElementById('complaint-org').value = complaint.organization;
+        document.getElementById('complaint-text').value = complaint.text || '';
+        document.getElementById('complaint-status').value = complaint.status;
+      }
+    } else {
+      document.getElementById('complaint-form').reset();
+      document.getElementById('complaint-id').value = '';
+    }
+    new bootstrap.Modal(document.getElementById('complaintModal')).show();
+  }
+
+  function editComplaint(id) { openComplaintModal(id); }
+
+  function saveComplaint() {
+    const id = document.getElementById('complaint-id').value;
+    const userId = document.getElementById('complaint-user').value.trim();
+    const org = document.getElementById('complaint-org').value;
+    const text = document.getElementById('complaint-text').value;
+    const status = document.getElementById('complaint-status').value;
+
+    if (!userId || !org) {
+      flashMessage('Заполните обязательные поля', 'error');
+      return;
+    }
+
+    if (id) {
+      // редактирование
+      const complaint = appData.complaints.find(c => c.id === id);
+      if (complaint) {
+        complaint.userId = userId;
+        complaint.organization = org;
+        complaint.text = text;
+        complaint.status = status;
+        addModlogEntry('edit_complaint', 'admin', userId);
+      }
+    } else {
+      // новая жалоба
+      const newId = String(appData.nextComplaintId++);
+      const now = new Date().toLocaleString('ru-RU');
+      appData.complaints.push({ id: newId, userId, organization: org, status: status, date: now, text });
+      addModlogEntry('new_complaint', 'admin', userId);
+    }
+    saveData();
+    bootstrap.Modal.getInstance(document.getElementById('complaintModal')).hide();
+    renderComplaints();
+    flashMessage('Жалоба сохранена', 'success');
+  }
+
+  function changeComplaintStatus(id, newStatus) {
+    const complaint = appData.complaints.find(c => c.id === id);
+    if (complaint) {
+      const oldStatus = complaint.status;
+      complaint.status = newStatus;
+      addModlogEntry('status_change', 'admin', id, `с ${oldStatus} на ${newStatus}`);
+      saveData();
+      renderComplaints();
+      flashMessage(`Статус жалобы #${id} изменён на "${newStatus}"`, 'info');
+    }
+  }
+
+  function deleteComplaint(id) {
+    confirmAction(`Удалить жалобу #${id}?`, () => {
+      appData.complaints = appData.complaints.filter(c => c.id !== id);
+      addModlogEntry('delete_complaint', 'admin', id);
+      saveData();
+      renderComplaints();
+      flashMessage(`Жалоба #${id} удалена`, 'warning');
+    });
+  }
+
+  // ========== STAFF ==========
+  function renderStaff() {
+    const tbody = document.getElementById('staff-tbody');
+    tbody.innerHTML = appData.staff.map(s => `
+      <tr>
+        <td>${s.id}</td>
+        <td>${s.name}</td>
+        <td>${s.done}</td>
+        <td>${s.active}</td>
+        <td>${s.rating.toFixed(1)}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-info" onclick="editStaff('${s.id}')"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteStaff('${s.id}')"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function openStaffModal(staffId = null) {
+    document.getElementById('staff-id').value = staffId || '';
+    document.getElementById('staffModalTitle').textContent = staffId ? 'Редактировать сотрудника' : 'Добавить сотрудника';
+    if (staffId) {
+      const s = appData.staff.find(s => s.id === staffId);
+      if (s) {
+        document.getElementById('staff-vkid').value = s.id;
+        document.getElementById('staff-name').value = s.name;
+        document.getElementById('staff-done').value = s.done;
+        document.getElementById('staff-active').value = s.active;
+        document.getElementById('staff-rating').value = s.rating;
+      }
+    } else {
+      document.getElementById('staff-form').reset();
+    }
+    new bootstrap.Modal(document.getElementById('staffModal')).show();
+  }
+
+  function editStaff(id) { openStaffModal(id); }
+
+  function saveStaff() {
+    const id = document.getElementById('staff-id').value;
+    const vkid = document.getElementById('staff-vkid').value.trim();
+    const name = document.getElementById('staff-name').value.trim();
+    const done = parseInt(document.getElementById('staff-done').value) || 0;
+    const active = parseInt(document.getElementById('staff-active').value) || 0;
+    const rating = parseFloat(document.getElementById('staff-rating').value) || 0;
+
+    if (!vkid || !name) {
+      flashMessage('ID и имя обязательны', 'error');
+      return;
+    }
+
+    if (id) {
+      const staff = appData.staff.find(s => s.id === id);
+      if (staff) {
+        staff.id = vkid; // возможно изменение ID
+        staff.name = name;
+        staff.done = done;
+        staff.active = active;
+        staff.rating = rating;
+      }
+    } else {
+      appData.staff.push({ id: vkid, name, done, active, rating });
+    }
+    saveData();
+    bootstrap.Modal.getInstance(document.getElementById('staffModal')).hide();
+    renderStaff();
+    flashMessage('Сотрудник сохранён', 'success');
+  }
+
+  function deleteStaff(id) {
+    confirmAction(`Удалить сотрудника ${id}?`, () => {
+      appData.staff = appData.staff.filter(s => s.id !== id);
+      saveData();
+      renderStaff();
+      flashMessage('Сотрудник удалён', 'warning');
+    });
+  }
+
+  // ========== BLACKLIST ==========
+  function renderBlacklist() {
+    const tbody = document.getElementById('blacklist-tbody');
+    const now = new Date().toLocaleDateString('ru-RU');
+    tbody.innerHTML = appData.blacklist.map(id => `
+      <tr>
+        <td>${id}</td>
+        <td><a href="#">id${id}</a></td>
+        <td>${now}</td>
+        <td><button class="btn btn-sm btn-outline-danger" onclick="removeBlacklistUser('${id}')"><i class="bi bi-x-lg"></i> Удалить</button></td>
+      </tr>
+    `).join('');
+  }
+
+  function addBlacklistUser(e) {
+    e.preventDefault();
+    const idInput = document.getElementById('blacklist-id');
+    const id = idInput.value.trim();
+    if (!id) return;
+    if (appData.blacklist.includes(id)) {
+      flashMessage('Пользователь уже в чёрном списке', 'error');
+      return;
+    }
+    appData.blacklist.push(id);
+    addModlogEntry('blacklist_add', 'admin', id);
+    saveData();
+    renderBlacklist();
+    idInput.value = '';
+    flashMessage('Пользователь добавлен в чёрный список', 'success');
+  }
+
+  function removeBlacklistUser(id) {
+    confirmAction(`Удалить ${id} из чёрного списка?`, () => {
+      appData.blacklist = appData.blacklist.filter(b => b !== id);
+      addModlogEntry('blacklist_remove', 'admin', id);
+      saveData();
+      renderBlacklist();
+      flashMessage('Пользователь удалён из чёрного списка', 'info');
+    });
+  }
+
+  // ========== MODLOG ==========
+  function addModlogEntry(action, initiator, target, details = '') {
+    const time = new Date().toLocaleString('ru-RU');
+    appData.modlog.push({ time, action, initiator, target: target, details, reversible: action === 'ban' });
+    // Ограничим размер журнала (опционально)
+    if (appData.modlog.length > 100) appData.modlog.shift();
+  }
+
+  function renderModlog() {
+    const tbody = document.getElementById('modlog-tbody');
+    tbody.innerHTML = appData.modlog.slice().reverse().map(entry => `
+      <tr>
+        <td>${entry.time}</td>
+        <td>${entry.action}</td>
+        <td>${entry.initiator}</td>
+        <td>${entry.target}</td>
+        <td>${entry.reversible ? `<button class="btn btn-sm btn-outline-warning" onclick="revertModAction('${entry.time}')">Отменить</button>` : ''}</td>
+      </tr>
+    `).join('');
+  }
+
+  function revertModAction(time) {
+    confirmAction('Отменить это действие? (Заглушка)', () => {
+      flashMessage('Функция отката в демо-режиме не реализована', 'warning');
+    });
+  }
+
+  // ========== SETTINGS ==========
+  function renderSettings() {
+    // Организации
+    const orgDiv = document.getElementById('org-settings');
+    orgDiv.innerHTML = Object.entries(appData.settings.organizations).map(([org, active]) => `
+      <div class="form-check form-switch">
+        <input class="form-check-input org-check" type="checkbox" value="${org}" ${active ? 'checked' : ''}>
+        <label class="form-check-label">${org}</label>
+      </div>
+    `).join('');
+
+    // Защита
+    document.getElementById('antislav').checked = appData.settings.antislav;
+    document.getElementById('auto-moderation').checked = appData.settings.autoModeration || false;
+
+    // Напоминания
+    const container = document.getElementById('reminders-container');
+    container.innerHTML = appData.settings.reminders.map((time, i) => `
+      <div class="col-auto d-flex align-items-center">
+        <input type="time" class="form-control reminder-time" value="${time}" style="width:120px">
+        <button class="btn btn-sm btn-outline-danger ms-1" onclick="removeReminder(${i})">×</button>
+      </div>
+    `).join('');
+  }
+
+  function addReminderField() {
+    appData.settings.reminders.push('12:00');
+    saveData();
+    renderSettings();
+  }
+
+  function removeReminder(index) {
+    appData.settings.reminders.splice(index, 1);
+    saveData();
+    renderSettings();
+  }
+
+  function saveSettings() {
+    // Организации
+    const orgChecks = document.querySelectorAll('.org-check');
+    orgChecks.forEach(cb => {
+      appData.settings.organizations[cb.value] = cb.checked;
+    });
+    // Защита
+    appData.settings.antislav = document.getElementById('antislav').checked;
+    appData.settings.autoModeration = document.getElementById('auto-moderation').checked;
+    // Напоминания
+    const times = document.querySelectorAll('.reminder-time');
+    appData.settings.reminders = Array.from(times).map(input => input.value).filter(v => v);
+    saveData();
+    flashMessage('Настройки сохранены', 'success');
+  }
+
+  function applySettingsToUI() {
+    // Применяется при рендере страницы настроек
+  }
+
+  // ========== UTILS ==========
+  function exportTableToCSV(tableId, filename) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    let csv = [];
+    const rows = table.querySelectorAll('tr');
+    rows.forEach(row => {
+      const cols = row.querySelectorAll('td, th');
+      const rowData = Array.from(cols).map(col => `"${col.innerText.replace(/"/g, '""')}"`).join(',');
+      csv.push(rowData);
+    });
+    const csvContent = csv.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    flashMessage('Экспорт выполнен', 'info');
+  }
+
+  function sortTable(tableId, columnIndex) {
+    // Простая сортировка для таблиц жалоб (работает с data-атрибутами)
+    // Для демо оставим как есть, можно доработать
+    flashMessage('Сортировка: кликните ещё раз', 'info');
+  }
+
+  function renderAll() {
+    // Вызывается после инициализации
+    renderDashboard();
+  }
+
+  // ========== INIT ==========
+  window.onload = () => {
+    initData();
+    checkAuth();
+    // Если не авторизованы, показываем логин
+  };
+</script>
+</body>
+</html>
